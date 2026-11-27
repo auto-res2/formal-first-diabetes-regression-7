@@ -12,8 +12,8 @@
     {
       "id": "C03",
       "group": "データセットのダウンロード",
-      "explanation": "データセットの名前は diabetes。\n- URL は https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\n- チェックサム（SHA-256）は 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\n- 件数は 442。列は AGE、SEX、BMI、BP、S1、S2、S3、S4、S5、S6、Y\n- 引用するリポジトリは auto-res2/formal-first-diabetes-regression-6\n- 指定する commit は 513972bac4bbac10eeb3b72fa2e07eca50670415（結果が書かれたスキーマがある commit）",
-      "lean": "/-- データセットについて宣言する値。location は、URL またはパス。 -/\nstructure Dataset where\n  name : String\n  location : String\n  checksum : String\n  sampleCount : ℕ\n  columns : List String\n  deriving DecidableEq, Lean.FromJson\ndef C03.value : Dataset :=\n  { name := \"diabetes\", location := \"https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\",\n    checksum := \"4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\",\n    sampleCount := 442, columns := [\"AGE\", \"SEX\", \"BMI\", \"BP\", \"S1\", \"S2\", \"S3\", \"S4\", \"S5\", \"S6\", \"Y\"] }\n/-- 引用するリポジトリと、指定する commit。 -/\nstructure CitedRepository where\n  repository : String\n  commit : String\n  deriving DecidableEq\ndef C03.cited : CitedRepository :=\n  { repository := \"auto-res2/formal-first-diabetes-regression-6\",\n    commit := \"513972bac4bbac10eeb3b72fa2e07eca50670415\" }"
+      "explanation": "データセットの名前は diabetes。\n- URL は https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\n- チェックサム（SHA-256）は 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\n- 件数は 442。列は AGE、SEX、BMI、BP、S1、S2、S3、S4、S5、S6、Y\n- このデータセットを使用したリポジトリは auto-res2/formal-first-diabetes-regression-6\n- 指定する commit は 513972bac4bbac10eeb3b72fa2e07eca50670415（結果が書かれたスキーマがある commit）",
+      "lean": "/-- データセットの、名前、URL またはパス（location）、チェックサム、件数、列。 -/\nstructure Dataset where\n  name : String\n  location : String\n  checksum : String\n  sampleCount : ℕ\n  columns : List String\n  deriving DecidableEq, Lean.FromJson\n/-- 引用するリポジトリと、指定する commit。 -/\nstructure CitedRepository where\n  repository : String\n  commit : String\n  deriving DecidableEq\n/-- データセットについて宣言する値。source は、そのデータセットを使用したリポジトリと、指定する commit。 -/\nstructure DeclaredDataset where\n  dataset : Dataset\n  source : CitedRepository\n  deriving DecidableEq\ndef C03.value : DeclaredDataset :=\n  { dataset :=\n      { name := \"diabetes\", location := \"https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\",\n        checksum := \"4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\",\n        sampleCount := 442, columns := [\"AGE\", \"SEX\", \"BMI\", \"BP\", \"S1\", \"S2\", \"S3\", \"S4\", \"S5\", \"S6\", \"Y\"] },\n    source := { repository := \"auto-res2/formal-first-diabetes-regression-6\",\n                commit := \"513972bac4bbac10eeb3b72fa2e07eca50670415\" } }"
     },
     {
       "id": "C04",
@@ -198,13 +198,13 @@
       "group": "データセットのダウンロード",
       "explanation": "Lean が取り込んだスキーマは、workflow ファイルが、引用するリポジトリの、指定した commit で取り出したものである。",
       "definitions": "/-- 引用するリポジトリのスキーマ（claims.json）の中身。workflow ファイルが取り出したファイルを、そのまま文字列として取り込む。 -/\ndef citedSchema : String := include_str \"cited/formal/claims.json\"\n/-- スキーマは、workflow ファイルが、そのリポジトリの、その commit で取り出したものである（中身の無い記号）。 -/\nopaque CitedSchemaIsFromCommit (cited : CitedRepository) (schema : String) : Prop",
-      "proposition": "abbrev R04 (declaredCited : CitedRepository) : Prop :=\n  CitedSchemaIsFromCommit declaredCited citedSchema",
+      "proposition": "abbrev R04 (declaredDataset : DeclaredDataset) : Prop :=\n  CitedSchemaIsFromCommit declaredDataset.source citedSchema",
       "main": false,
       "kind": "axiom",
       "verifier": "公理（AIRAS の仕組み）",
       "axiom_kind": "airas",
       "declared": {
-        "declaredCited": "C03.cited"
+        "declaredDataset": "C03.value"
       }
     },
     {
@@ -213,7 +213,7 @@
       "group": "データセットのダウンロード",
       "explanation": "宣言したデータセット（名前、URL、チェックサム、件数、列）は、引用するリポジトリの、指定した commit のスキーマに記録された、使用したデータセットの、どれかと一致する。",
       "definitions": "/-- 引用するリポジトリのスキーマに記録された、使用したデータセット。\n定義「データセット X を、関数 F で読み込む」（LoadsDataset）に値を入れた claim のうち、真と判定されているものの、X に入った検証される値（本番の検証で書かれたもの）。 -/\ndef citedUsedDatasets : List Dataset :=\n  match Lean.Json.parse citedSchema with\n  | .error _ => []\n  | .ok schema =>\n    ((schema.getObjValAs? (Array Lean.Json) \"claims\").toOption.getD #[]).toList.filterMap fun claim => do\n      let word ← (claim.getObjVal? \"word\").toOption\n      guard ((word.getObjValAs? String \"name\").toOption = some \"LoadsDataset\")\n      guard ((claim.getObjVal? \"result\" >>= (·.getObjValAs? String \"verdict\")).toOption = some \"真\")\n      let valueName ← (word.getObjVal? \"variables\" >>= (·.getObjValAs? String \"X\")).toOption\n      let verified ← (schema.getObjVal? \"variables\" >>= (·.getObjVal? valueName) >>= (·.getObjVal? \"verified\")).toOption\n      guard ((verified.getObjValAs? String \"mode\").toOption = some \"full\")\n      (verified.getObjVal? \"value\" >>= Lean.fromJson?).toOption",
-      "proposition": "abbrev R05 (declaredDataset : Dataset) : Prop :=\n  declaredDataset ∈ citedUsedDatasets",
+      "proposition": "abbrev R05 (declaredDataset : DeclaredDataset) : Prop :=\n  declaredDataset.dataset ∈ citedUsedDatasets",
       "main": false,
       "kind": "",
       "verifier": "Lean",
@@ -252,7 +252,7 @@
       "group": "データセットのダウンロード",
       "explanation": "検証される URL またはパスは、宣言と一致する。",
       "definitions": "",
-      "proposition": "abbrev R08 (declaredDataset downloaded : Dataset) : Prop :=\n  downloaded.location = declaredDataset.location",
+      "proposition": "abbrev R08 (declaredDataset : DeclaredDataset) (downloaded : Dataset) : Prop :=\n  downloaded.location = declaredDataset.dataset.location",
       "main": false,
       "kind": "",
       "verifier": "Lean",
@@ -266,7 +266,7 @@
       "group": "データセットのダウンロード",
       "explanation": "検証されるチェックサムは、宣言と一致する。",
       "definitions": "",
-      "proposition": "abbrev R09 (declaredDataset downloaded : Dataset) : Prop :=\n  downloaded.checksum = declaredDataset.checksum",
+      "proposition": "abbrev R09 (declaredDataset : DeclaredDataset) (downloaded : Dataset) : Prop :=\n  downloaded.checksum = declaredDataset.dataset.checksum",
       "main": false,
       "kind": "",
       "verifier": "Lean",
@@ -280,7 +280,7 @@
       "group": "データセットのダウンロード",
       "explanation": "検証される件数と列は、宣言と一致する。",
       "definitions": "",
-      "proposition": "abbrev R10 (declaredDataset downloaded : Dataset) : Prop :=\n  downloaded.sampleCount = declaredDataset.sampleCount ∧ downloaded.columns = declaredDataset.columns",
+      "proposition": "abbrev R10 (declaredDataset : DeclaredDataset) (downloaded : Dataset) : Prop :=\n  downloaded.sampleCount = declaredDataset.dataset.sampleCount ∧ downloaded.columns = declaredDataset.dataset.columns",
       "main": false,
       "kind": "",
       "verifier": "Lean",
@@ -292,9 +292,9 @@
       "id": "C03",
       "parent": "C01",
       "group": "データセットのダウンロード",
-      "explanation": "引用するリポジトリ（auto-res2/formal-first-diabetes-regression-6、commit 513972b）が使用したデータセット（名前は diabetes、URL は https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt、チェックサムは 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd）をダウンロードする。\n- 定義「引用するリポジトリ A が使用したデータセット X をダウンロードする」に、値を入れたもの（X は C03.value、A は C03.cited）\n- 共通の補題（L01）と、R04〜R10 が、すべて成り立つ",
-      "definitions": "/-- 引用するリポジトリ A が使用したデータセット X をダウンロードする。 -/\nabbrev DownloadsDataset (X : Dataset) (A : CitedRepository) (artifact : Artifact)\n    (verifiedCommit : String) (downloaded : Dataset) (downloadedFileColumnChecksums : List String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R04 A ∧\n  R05 X ∧\n  R06 artifact ∧\n  R07 artifact downloaded downloadedFileColumnChecksums ∧\n  R08 X downloaded ∧\n  R09 X downloaded ∧\n  R10 X downloaded",
-      "proposition": "abbrev C03 (artifact : Artifact) (verifiedCommit : String) (downloaded : Dataset)\n    (downloadedFileColumnChecksums : List String) : Prop :=\n  DownloadsDataset C03.value C03.cited artifact verifiedCommit downloaded\n    downloadedFileColumnChecksums",
+      "explanation": "データセット X をダウンロードする（X = リポジトリ auto-res2/formal-first-diabetes-regression-6（commit 513972b）が使用した、URL が https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt、チェックサムが 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd のデータセット）。\n- 共通の補題（L01）と、R04〜R10 が、すべて成り立つ",
+      "definitions": "/-- データセット X をダウンロードする。 -/\nabbrev DownloadsDataset (X : DeclaredDataset) (artifact : Artifact) (verifiedCommit : String)\n    (downloaded : Dataset) (downloadedFileColumnChecksums : List String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R04 X ∧\n  R05 X ∧\n  R06 artifact ∧\n  R07 artifact downloaded downloadedFileColumnChecksums ∧\n  R08 X downloaded ∧\n  R09 X downloaded ∧\n  R10 X downloaded",
+      "proposition": "abbrev C03 (artifact : Artifact) (verifiedCommit : String) (downloaded : Dataset)\n    (downloadedFileColumnChecksums : List String) : Prop :=\n  DownloadsDataset C03.value artifact verifiedCommit downloaded downloadedFileColumnChecksums",
       "main": false,
       "kind": "derived",
       "verifier": "Lean",
@@ -310,10 +310,9 @@
       ],
       "word": {
         "name": "DownloadsDataset",
-        "sentence": "引用するリポジトリ A が使用したデータセット X をダウンロードする",
+        "sentence": "データセット X をダウンロードする",
         "variables": {
-          "X": "C03.value",
-          "A": "C03.cited"
+          "X": "C03.value"
         }
       }
     },
@@ -429,7 +428,7 @@
       "id": "C04",
       "parent": "C01",
       "group": "データセットの読み込み",
-      "explanation": "検証される、ダウンロードしたデータセットを、関数 numpy.loadtxt（引数は skiprows=1）で読み込む。\n- 定義「データセット X を、関数 F で読み込む」に、値を入れたもの（X は downloaded、F は C04.value）\n- 共通の補題（L01）と、R11〜R18 が、すべて成り立つ",
+      "explanation": "データセット X を、関数 F で読み込む（X = 検証される、ダウンロードしたデータセット。F = numpy.loadtxt（引数は skiprows=1））。\n- 共通の補題（L01）と、R11〜R18 が、すべて成り立つ",
       "definitions": "/-- データセット X を、関数 F で読み込む。 -/\nabbrev LoadsDataset (X : Dataset) (F : Load) (artifact : Artifact) (verifiedCommit : String)\n    (loadCall : Call) (loadedFileChecksum : String) (loadedShape : List ℕ)\n    (loadedColumnChecksums : List String) (observedFeatureColumns : List String)\n    (observedTargetColumn : String) (downloadedFileColumnChecksums : List String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R11 artifact ∧\n  R12 artifact loadCall loadedFileChecksum loadedShape loadedColumnChecksums observedFeatureColumns\n    observedTargetColumn ∧\n  R13 F ∧\n  R14 F loadCall ∧\n  R15 X loadedFileChecksum ∧\n  R16 X loadedShape ∧\n  R17 downloadedFileColumnChecksums loadedColumnChecksums ∧\n  R18 F observedFeatureColumns observedTargetColumn",
       "proposition": "abbrev C04 (artifact : Artifact) (verifiedCommit : String) (loadCall : Call)\n    (loadedFileChecksum : String) (loadedShape : List ℕ) (loadedColumnChecksums : List String)\n    (observedFeatureColumns : List String) (observedTargetColumn : String)\n    (downloadedFileColumnChecksums : List String) (downloaded : Dataset) : Prop :=\n  LoadsDataset downloaded C04.value artifact verifiedCommit loadCall loadedFileChecksum loadedShape\n    loadedColumnChecksums observedFeatureColumns observedTargetColumn downloadedFileColumnChecksums",
       "main": false,
@@ -618,7 +617,7 @@
       "id": "C05",
       "parent": "C01",
       "group": "データセットの分割",
-      "explanation": "検証される、読み込んだ表を、関数 sklearn.model_selection.train_test_split（引数は test_size=0.2、random_state=0）で分割する。\n- 定義「データセット X を、関数 F で分割する」に、値を入れたもの（X は loadedColumnChecksums、F は C05.value）\n- 共通の補題（L01）と、R19〜R30 が、すべて成り立つ",
+      "explanation": "データセット X を、関数 F で分割する（X = 検証される、読み込んだ表。F = sklearn.model_selection.train_test_split（引数は test_size=0.2、random_state=0））。\n- 共通の補題（L01）と、R19〜R30 が、すべて成り立つ",
       "definitions": "/-- データセット X を、関数 F で分割する。 -/\nabbrev SplitsDataset (X : List String) (F : Split) (artifact : Artifact) (verifiedCommit : String)\n    (splitCall : Call) (splitInputColumnChecksums : List String) (splitInputSampleCount : ℕ)\n    (observedTrainIndex : List ℕ) (observedTestIndex : List ℕ) (splitSeed : String)\n    (splitTrainChecksums : List String) (splitTestFeatureChecksum : String)\n    (splitTestTargetChecksum : String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R19 artifact ∧\n  R20 artifact splitCall splitInputColumnChecksums splitInputSampleCount observedTrainIndex\n    observedTestIndex splitSeed splitTrainChecksums splitTestFeatureChecksum\n    splitTestTargetChecksum ∧\n  R21 F ∧\n  R22 F splitCall ∧\n  R23 X splitInputColumnChecksums ∧\n  R24 splitInputSampleCount observedTrainIndex observedTestIndex ∧\n  R25 observedTrainIndex observedTestIndex ∧\n  R26 splitInputSampleCount observedTrainIndex observedTestIndex ∧\n  R27 F splitInputSampleCount observedTestIndex ∧\n  R28 ∧\n  R29 F splitSeed ∧\n  R30 F",
       "proposition": "abbrev C05 (artifact : Artifact) (verifiedCommit : String) (splitCall : Call)\n    (splitInputColumnChecksums : List String) (splitInputSampleCount : ℕ)\n    (observedTrainIndex : List ℕ) (observedTestIndex : List ℕ) (splitSeed : String)\n    (splitTrainChecksums : List String) (splitTestFeatureChecksum : String)\n    (splitTestTargetChecksum : String) (loadedColumnChecksums : List String) : Prop :=\n  SplitsDataset loadedColumnChecksums C05.value artifact verifiedCommit splitCall\n    splitInputColumnChecksums splitInputSampleCount observedTrainIndex observedTestIndex splitSeed\n    splitTrainChecksums splitTestFeatureChecksum splitTestTargetChecksum",
       "main": false,
@@ -746,7 +745,7 @@
       "id": "C06",
       "parent": "C01",
       "group": "学習・フィッティング",
-      "explanation": "モデル sklearn.linear_model.LinearRegression（設定値は copy_X=True、fit_intercept=True、n_jobs=None、positive=False、tol=1e-06）を、検証される、分割が返した訓練データで、関数 sklearn.linear_model.LinearRegression.fit（引数は無い）で学習する。\n- 定義「モデル M を、データ D で、関数 F で学習する」に、値を入れたもの（M は C06.model、D は splitTrainChecksums、F は C06.value）\n- 共通の補題（L01）と、R31〜R37 が、すべて成り立つ",
+      "explanation": "モデル M を、データ D で、関数 F で学習する（M = sklearn.linear_model.LinearRegression（設定値は copy_X=True、fit_intercept=True、n_jobs=None、positive=False、tol=1e-06）。D = 検証される、分割が返した訓練データ。F = sklearn.linear_model.LinearRegression.fit（引数は無い））。\n- 共通の補題（L01）と、R31〜R37 が、すべて成り立つ",
       "definitions": "/-- モデル M を、データ D で、関数 F で学習する。 -/\nabbrev FitsModel (M : Model) (D : List String) (F : Fit) (artifact : Artifact)\n    (verifiedCommit : String) (fitCall : Call) (fitModel : Model) (fitInputChecksums : List String)\n    (fitInputIndex : List ℕ) (fittedModelChecksum : String) (observedTestIndex : List ℕ) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R31 artifact ∧\n  R32 artifact fitCall fitModel fitInputChecksums fitInputIndex fittedModelChecksum ∧\n  R33 F ∧\n  R34 F fitCall ∧\n  R35 M fitModel ∧\n  R36 D fitInputChecksums ∧\n  R37 fitInputIndex observedTestIndex",
       "proposition": "abbrev C06 (artifact : Artifact) (verifiedCommit : String) (fitCall : Call) (fitModel : Model)\n    (fitInputChecksums : List String) (fitInputIndex : List ℕ) (fittedModelChecksum : String)\n    (observedTestIndex : List ℕ) (splitTrainChecksums : List String) : Prop :=\n  FitsModel C06.model splitTrainChecksums C06.value artifact verifiedCommit fitCall fitModel\n    fitInputChecksums fitInputIndex fittedModelChecksum observedTestIndex",
       "main": false,
@@ -870,7 +869,7 @@
       "id": "C07",
       "parent": "C01",
       "group": "推論・予測",
-      "explanation": "検証される、学習が終わった時点のモデルで、検証される、分割が返したテストデータの説明変数を、関数 sklearn.linear_model.LinearRegression.predict（引数は無い）で推論する。\n- 定義「モデル M で、データ D を、関数 F で推論する」に、値を入れたもの（M は fittedModelChecksum、D は splitTestFeatureChecksum、F は C07.value）\n- 共通の補題（L01）と、R38〜R44 が、すべて成り立つ",
+      "explanation": "モデル M で、データ D を、関数 F で推論する（M = 検証される、学習が終わった時点のモデル。D = 検証される、分割が返したテストデータの説明変数。F = sklearn.linear_model.LinearRegression.predict（引数は無い））。\n- 共通の補題（L01）と、R38〜R44 が、すべて成り立つ",
       "definitions": "/-- モデル M で、データ D を、関数 F で推論する。 -/\nabbrev PredictsWithModel (M : String) (D : String) (F : Predict) (artifact : Artifact)\n    (verifiedCommit : String) (predictCall : Call) (predictModelChecksum : String)\n    (predictInputChecksum : String) (predictInputColumnChecksums : List String)\n    (predictOutputChecksum : String) (splitTestTargetChecksum : String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R38 artifact ∧\n  R39 artifact predictCall predictModelChecksum predictInputChecksum predictInputColumnChecksums\n    predictOutputChecksum ∧\n  R40 F ∧\n  R41 F predictCall ∧\n  R42 M predictModelChecksum ∧\n  R43 D predictInputChecksum ∧\n  R44 splitTestTargetChecksum predictInputColumnChecksums",
       "proposition": "abbrev C07 (artifact : Artifact) (verifiedCommit : String) (predictCall : Call)\n    (predictModelChecksum : String) (predictInputChecksum : String)\n    (predictInputColumnChecksums : List String) (predictOutputChecksum : String)\n    (splitTestTargetChecksum : String) (fittedModelChecksum : String)\n    (splitTestFeatureChecksum : String) : Prop :=\n  PredictsWithModel fittedModelChecksum splitTestFeatureChecksum C07.value artifact verifiedCommit\n    predictCall predictModelChecksum predictInputChecksum predictInputColumnChecksums\n    predictOutputChecksum splitTestTargetChecksum",
       "main": false,
@@ -1005,7 +1004,7 @@
       "id": "C08",
       "parent": "C01",
       "group": "評価指標の計算",
-      "explanation": "検証される、推論が返した予測値と、検証される、分割が返したテストデータの目的変数から、評価指標を、関数 sklearn.metrics.mean_squared_error（引数は無い）で計算する。\n- 定義「予測値 P と正解 Y から、評価指標を、関数 F で計算する」に、値を入れたもの（P は predictOutputChecksum、Y は splitTestTargetChecksum、F は C08.value）\n- 共通の補題（L01）と、R45〜R52 が、すべて成り立つ",
+      "explanation": "予測値 P と正解 Y から、評価指標を、関数 F で計算する（P = 検証される、推論が返した予測値。Y = 検証される、分割が返したテストデータの目的変数。F = sklearn.metrics.mean_squared_error（引数は無い））。\n- 共通の補題（L01）と、R45〜R52 が、すべて成り立つ",
       "definitions": "/-- 予測値 P と正解 Y から、評価指標を、関数 F で計算する。 -/\nabbrev ComputesMetric (P : String) (Y : String) (F : Metric) (artifact : Artifact)\n    (verifiedCommit : String) (metricCall : Call) (metricPredictionChecksum : String)\n    (metricTargetChecksum : String) (metricTargetSampleCount : ℕ) (metricPredictionSampleCount : ℕ)\n    (verifiedTestMse : ℚ) (outputTestMse : ℚ) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R45 artifact ∧\n  R46 artifact metricCall metricPredictionChecksum metricTargetChecksum metricTargetSampleCount\n    metricPredictionSampleCount verifiedTestMse outputTestMse ∧\n  R47 F ∧\n  R48 F metricCall ∧\n  R49 P metricPredictionChecksum ∧\n  R50 Y metricTargetChecksum ∧\n  R51 metricTargetSampleCount metricPredictionSampleCount ∧\n  R52 verifiedTestMse outputTestMse",
       "proposition": "abbrev C08 (artifact : Artifact) (verifiedCommit : String) (metricCall : Call)\n    (metricPredictionChecksum : String) (metricTargetChecksum : String)\n    (metricTargetSampleCount : ℕ) (metricPredictionSampleCount : ℕ) (verifiedTestMse : ℚ)\n    (outputTestMse : ℚ) (predictOutputChecksum : String) (splitTestTargetChecksum : String) : Prop :=\n  ComputesMetric predictOutputChecksum splitTestTargetChecksum C08.value artifact verifiedCommit\n    metricCall metricPredictionChecksum metricTargetChecksum metricTargetSampleCount\n    metricPredictionSampleCount verifiedTestMse outputTestMse",
       "main": false,
@@ -1160,7 +1159,7 @@
       "id": "C09",
       "parent": "C01",
       "group": "ハードウェア・OS",
-      "explanation": "計算環境（Ubuntu 24.04、カーネル 7.0.0-1018-aws、Intel(R) Xeon(R) 6975P-C、論理 CPU 4、メモリ 16 GiB、1 台）を使用する。\n- 定義「計算環境 E を使用する」に、値を入れたもの（E は C09.value）\n- 共通の補題（L01）と、R53〜R62 が、すべて成り立つ",
+      "explanation": "計算環境 E を使用する（E = Ubuntu 24.04、カーネル 7.0.0-1018-aws、Intel(R) Xeon(R) 6975P-C、論理 CPU 4、メモリ 16 GiB、1 台）。\n- 共通の補題（L01）と、R53〜R62 が、すべて成り立つ",
       "definitions": "/-- 計算環境 E を使用する。 -/\nabbrev UsesEnvironment (E : HardwareAndOs) (artifact : Artifact) (verifiedCommit : String)\n    (observedEnvironment : Environment) (configuredParallelism : Parallelism)\n    (sampledUsage : SampledUsage) (finalMaxMemoryMebibytes : ℕ) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R53 artifact ∧\n  R54 artifact ∧\n  R55 artifact ∧\n  R56 artifact ∧\n  R57 artifact observedEnvironment configuredParallelism sampledUsage finalMaxMemoryMebibytes ∧\n  R58 E observedEnvironment ∧\n  R59 E configuredParallelism ∧\n  R60 sampledUsage configuredParallelism ∧\n  R61 sampledUsage finalMaxMemoryMebibytes ∧\n  R62 E finalMaxMemoryMebibytes",
       "proposition": "abbrev C09 (artifact : Artifact) (verifiedCommit : String) (observedEnvironment : Environment)\n    (configuredParallelism : Parallelism) (sampledUsage : SampledUsage)\n    (finalMaxMemoryMebibytes : ℕ) : Prop :=\n  UsesEnvironment C09.value artifact verifiedCommit observedEnvironment configuredParallelism\n    sampledUsage finalMaxMemoryMebibytes",
       "main": false,
@@ -1255,7 +1254,7 @@
       "id": "C10",
       "parent": "C01",
       "group": "コード・依存ライブラリ",
-      "explanation": "コードと依存ライブラリ（CPython 3.13.3、依存ライブラリ 6 個）を使用する。\n- 定義「コードと依存ライブラリ K を使用する」に、値を入れたもの（K は C10.value）\n- 共通の補題（L01）と、R63〜R67 が、すべて成り立つ",
+      "explanation": "コードと依存ライブラリ K を使用する（K = CPython 3.13.3、依存ライブラリ 6 個）。\n- 共通の補題（L01）と、R63〜R67 が、すべて成り立つ",
       "definitions": "/-- コードと依存ライブラリ K を使用する。 -/\nabbrev UsesCode (K : Code) (artifact : Artifact) (verifiedCommit : String)\n    (observedLanguage : String) (observedDependencies : List (String × String))\n    (observedSetupCommand : List String) (observedCommand : List String)\n    (observedEnvironmentVariables : List (String × String)) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R63 artifact ∧\n  R64 artifact ∧\n  R65 artifact observedLanguage observedDependencies observedSetupCommand observedCommand\n    observedEnvironmentVariables ∧\n  R66 K observedLanguage observedDependencies ∧\n  R67 K observedSetupCommand observedCommand observedEnvironmentVariables",
       "proposition": "abbrev C10 (artifact : Artifact) (verifiedCommit : String) (observedLanguage : String)\n    (observedDependencies : List (String × String)) (observedSetupCommand : List String)\n    (observedCommand : List String) (observedEnvironmentVariables : List (String × String)) : Prop :=\n  UsesCode C10.value artifact verifiedCommit observedLanguage observedDependencies\n    observedSetupCommand observedCommand observedEnvironmentVariables",
       "main": false,
