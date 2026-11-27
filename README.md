@@ -32,6 +32,17 @@ C01（メインの claim）: C03〜C10 がすべて成り立ち、検証され�
 
 - 引用するリポジトリの記録（スキーマにある定義、値、判定）を、信用する
 
+## 結果
+
+本番は 1 回実行した（[実験の run](https://github.com/auto-res2/formal-first-diabetes-regression-7/actions/runs/46039292802)、[検証の run](https://github.com/auto-res2/formal-first-diabetes-regression-7/actions/runs/46039349236)）。
+
+- 引用の R05 は真。宣言したデータセットは、引用するリポジトリの、指定した commit が使用したデータセットと一致した。C03（データセット X をダウンロードする）も真
+- C09（計算環境 E を使用する）は偽。実行した計算機の CPU とカーネルが、宣言と違った（R58）
+- `main_claim`: C01 は偽。C09 が偽で、検証される MSE も 3424.26 で、3400 を下回らない
+- 77 claims: 真 44、偽 3、公理 18、検証不能 12
+- 検証される値は [`formal/lean/Values.lean`](formal/lean/Values.lean)、各 claim の判定の定理は [`formal/lean/Theorems.lean`](formal/lean/Theorems.lean)。どちらも検証の run が生成したもの
+- 論文: [`report/report.pdf`](report/report.pdf)（文は、claims の説明の文と、検証の結果から、[`formal/write_report.py`](formal/write_report.py) が機械的に作る）
+
 ## 置いてあるもの
 
 - スキーマ: [`formal/claims.json`](formal/claims.json)（共通の記号、宣言、claims の形式化、値の取り方。検証の結果もここに書く）
