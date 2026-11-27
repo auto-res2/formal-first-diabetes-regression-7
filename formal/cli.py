@@ -3,6 +3,7 @@
   python formal/cli.py run full|sanity      宣言（claims.json）が指定する commit を取り出し、その中身だけで実験を実行する
   python formal/cli.py execute full|sanity  データを用意し、実験を実行し、観測したものを run-output/ に集める（取り出した commit の中で呼ばれる）
   python formal/cli.py lean                 claims.json の宣言と claims の形式化から、Spec.lean を書き出す
+  python formal/cli.py cited                引用するリポジトリと、指定した commit を出力する（workflow ファイルが、取り出すのに使う）
   python formal/cli.py verify full|sanity   変数の値を検証器から取り、Lean で各 claim を判定し、結果をスキーマに書く
 """
 import hashlib
@@ -169,6 +170,16 @@ def execute(mode: str) -> None:
         shutil.copyfile(path, target)
 
 
+def _cited() -> tuple[str, str]:
+    declared = "\n".join(declaration["lean"] for declaration in json.loads(SCHEMA.read_text(encoding="utf-8"))["declarations"])
+    return re.search(r'def \S+ : CitedRepository :=\s*\{ repository := "([^"]+)",\s*commit := "([0-9a-f]{40})" \}', declared).groups()
+
+
+def cited() -> None:
+    repository, commit = _cited()
+    print(f"repository={repository}\ncommit={commit}")
+
+
 def write_schema(record: dict) -> None:
     import parse_claims
     # 有理数（Fraction）は "分子/分母" の文字列で書く。Values.lean を作るときに有理数に戻る
@@ -188,6 +199,10 @@ def verify(mode: str) -> None:
         check=True, capture_output=True, text=True).stdout.strip()
     record = parse_claims.load_schema()
     parse_claims.write_spec(record)
+    # workflow ファイルが取り出したものの commit が、指定した commit と違えば、判定に進まない
+    fetched = subprocess.run(["git", "-C", str(FORMAL / "lean" / "cited"), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    if fetched != _cited()[1]:
+        sys.exit(f"引用するリポジトリの、取り出した commit（{fetched}）が、指定した commit と違う")
 
     values, errors = parse_claims.query_values(record, repository, mode)
     for name, value in values.items():
@@ -218,4 +233,4 @@ def verify(mode: str) -> None:
 
 if __name__ == "__main__":
     command, arguments = sys.argv[1], sys.argv[2:]
-    {"run": run, "execute": execute, "lean": lean, "verify": verify}[command](*arguments)
+    {"run": run, "execute": execute, "lean": lean, "verify": verify, "cited": cited}[command](*arguments)

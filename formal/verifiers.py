@@ -7,7 +7,6 @@ import functools
 import hashlib
 import io
 import json
-import re
 import subprocess
 import zipfile
 from fractions import Fraction
@@ -184,30 +183,6 @@ def observed_row_indexes(repository: str, mode: str, variable: str, source_funct
                                                   + [target["returned"][n] for n in target_returned])]
 
 
-@functools.cache
-def _paper_file(cited_repository: str, commit: str, path: str) -> bytes:
-    """引用する論文のリポジトリの、その commit にあるファイル。commit の番号が、中身を決める。"""
-    return subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw+json", f"repos/{cited_repository}/contents/{path}?ref={commit}"],
-                          check=True, capture_output=True).stdout
-
-
-def cited_paper_title(repository: str, mode: str, variable: str, cited_repository: str, commit: str, path: str) -> str:
-    """引用する論文（LaTeX）の題名。"""
-    titles = re.findall(r"\\Large\\bfseries ([^}]+)\}", _paper_file(cited_repository, commit, path).decode())
-    if len(titles) != 1:
-        raise ValueError(f"引用する論文に、題名が {len(titles)} 個ある")
-    return titles[0]
-
-
-def cited_verified_value(repository: str, mode: str, variable: str, cited_repository: str, commit: str, path: str, name: str):
-    """引用する論文のスキーマにある、検証される値。本番（full）の検証で書かれた値だけを返す。"""
-    verified = json.loads(_paper_file(cited_repository, commit, path))["variables"][name].get("verified")
-    if not verified or verified["mode"] != "full":
-        raise ValueError(f"引用する論文の {name} は、本番の検証で書かれた値ではない")
-    return verified["value"]
-
-
 QUERIES = {"GitHub": {f.__name__: f for f in (
-    cited_paper_title, cited_verified_value,
     artifact_digest, experiment_output, artifact_json, prepared_dataset, file_column_checksums, observed_call, observed_model,
     observed_value, observed_values, observed_list, observed_setting, observed_column_names, observed_row_indexes)}}

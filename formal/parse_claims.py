@@ -57,7 +57,7 @@ def write_spec(record: dict) -> None:
                                      for declaration in record["declarations"]]
     blocks += ["\n".join(filter(None, [claims[i].get("definitions"), f"/-- {claims[i]['explanation']} -/", claims[i]["proposition"]]))
                for i in record["lean_order"]]
-    (LEAN / "Spec.lean").write_text("import Mathlib\n/-! claims.json から生成する。手で編集しない。 -/\n\nnamespace Spec\n\n"
+    (LEAN / "Spec.lean").write_text("import Mathlib\nimport Lean.Data.Json\n/-! claims.json から生成する。手で編集しない。 -/\n\nnamespace Spec\n\n"
                                     + "\n\n".join(blocks) + "\n\nend Spec\n", encoding="utf-8")
 
 
@@ -161,8 +161,10 @@ def candidates(record: dict, available: set[str]) -> list[str]:
                              f"theorem {name}_fails : ¬ ({statement}) := fun h => by first " + " ".join(refutations),
                              f"#print axioms {name}_holds", f"#print axioms {name}_fails"]
         else:
-            leaves += [f"theorem {name}_holds : {statement} := by decide +kernel",
-                       f"theorem {name}_fails : ¬ ({statement}) := by decide +kernel",
+            # 引用するリポジトリのスキーマを読む命題は、計算が kernel には重いので、Lean が実行した結果で決める（native_decide）
+            tactic = claim.get("tactic", "decide +kernel")
+            leaves += [f"theorem {name}_holds : {statement} := by {tactic}",
+                       f"theorem {name}_fails : ¬ ({statement}) := by {tactic}",
                        f"#print axioms {name}_holds", f"#print axioms {name}_fails"]
     # 導く claims は、lean_order の順（前提が先）に置く
     return axioms + leaves + [line for name in record["lean_order"] if name in derived for line in derived[name]]
@@ -184,9 +186,13 @@ def judge(record: dict, axioms: dict, errors: dict[str, str]) -> dict[str, dict]
     allowed = set(record["axioms"]) | declared
     results = {}
 
+    # native_decide は、定理ごとに「Lean が実行した結果は真だった」という公理を置く。その claim の分だけを認める
+    computed = tuple(f"{claim['id']}_{verdict}._native.native_decide." for claim in record["claims"] if claim.get("tactic") == "native_decide"
+                     for verdict in ("holds", "fails"))
+
     def passed(name: str) -> list[str] | None:
         used = axioms.get(name)
-        return used if used is not None and "sorryAx" not in used and set(used) <= allowed else None
+        return used if used is not None and "sorryAx" not in used and all(a in allowed or a.startswith(computed) for a in used) else None
 
     for claim in record["claims"]:
         name = claim["id"]
