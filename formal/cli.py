@@ -173,7 +173,7 @@ def execute(mode: str) -> None:
 def _cited() -> tuple[str, str]:
     declared = "\n".join(declaration["lean"] for declaration in json.loads(SCHEMA.read_text(encoding="utf-8"))["declarations"])
     # データセットの宣言の値にある、それを使用したリポジトリと、指定する commit
-    return re.search(r'source := \{ repository := "([^"]+)",\s*commit := "([0-9a-f]{40})" \}', declared).groups()
+    return re.search(r'source := \{ repository := "([^"]+)",\s*commit := "([0-9a-f]{40})"', declared).groups()
 
 
 def cited() -> None:

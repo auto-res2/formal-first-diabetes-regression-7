@@ -12,8 +12,8 @@
     {
       "id": "C03",
       "group": "データセットのダウンロード",
-      "explanation": "データセットの名前は diabetes。\n- URL は https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\n- チェックサム（SHA-256）は 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\n- 件数は 442。列は AGE、SEX、BMI、BP、S1、S2、S3、S4、S5、S6、Y\n- このデータセットを使用したリポジトリは auto-res2/formal-first-diabetes-regression-6\n- 指定する commit は 513972bac4bbac10eeb3b72fa2e07eca50670415（結果が書かれたスキーマがある commit）",
-      "lean": "/-- データセットの、名前、URL またはパス（location）、チェックサム、件数、列。 -/\nstructure Dataset where\n  name : String\n  location : String\n  checksum : String\n  sampleCount : ℕ\n  columns : List String\n  deriving DecidableEq, Lean.FromJson\n/-- 引用するリポジトリと、指定する commit。 -/\nstructure CitedRepository where\n  repository : String\n  commit : String\n  deriving DecidableEq\n/-- データセットについて宣言する値。source は、そのデータセットを使用したリポジトリと、指定する commit。 -/\nstructure DeclaredDataset where\n  dataset : Dataset\n  source : CitedRepository\n  deriving DecidableEq\ndef C03.value : DeclaredDataset :=\n  { dataset :=\n      { name := \"diabetes\", location := \"https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\",\n        checksum := \"4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\",\n        sampleCount := 442, columns := [\"AGE\", \"SEX\", \"BMI\", \"BP\", \"S1\", \"S2\", \"S3\", \"S4\", \"S5\", \"S6\", \"Y\"] },\n    source := { repository := \"auto-res2/formal-first-diabetes-regression-6\",\n                commit := \"513972bac4bbac10eeb3b72fa2e07eca50670415\" } }"
+      "explanation": "データセットの名前は diabetes。\n- URL は https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\n- チェックサム（SHA-256）は 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\n- 件数は 442。列は AGE、SEX、BMI、BP、S1、S2、S3、S4、S5、S6、Y\n- このデータセットを使用したリポジトリは auto-res2/formal-first-diabetes-regression-6\n- 指定する commit は 513972bac4bbac10eeb3b72fa2e07eca50670415（結果が書かれたスキーマがある commit）\n- 指定する claim は C04。その定義の変数は X",
+      "lean": "/-- データセットの、名前、URL またはパス（location）、チェックサム、件数、列。 -/\nstructure Dataset where\n  name : String\n  location : String\n  checksum : String\n  sampleCount : ℕ\n  columns : List String\n  deriving DecidableEq, Lean.FromJson\n/-- 引用する claim。リポジトリ、指定する commit、claim の番号、その claim の定義の変数。 -/\nstructure CitedClaim where\n  repository : String\n  commit : String\n  claim : String\n  variableName : String\n  deriving DecidableEq\n/-- データセットについて宣言する値。source は、そのデータセットを使用した claim。 -/\nstructure DeclaredDataset where\n  dataset : Dataset\n  source : CitedClaim\n  deriving DecidableEq\ndef C03.value : DeclaredDataset :=\n  { dataset :=\n      { name := \"diabetes\", location := \"https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt\",\n        checksum := \"4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd\",\n        sampleCount := 442, columns := [\"AGE\", \"SEX\", \"BMI\", \"BP\", \"S1\", \"S2\", \"S3\", \"S4\", \"S5\", \"S6\", \"Y\"] },\n    source := { repository := \"auto-res2/formal-first-diabetes-regression-6\",\n                commit := \"513972bac4bbac10eeb3b72fa2e07eca50670415\",\n                claim := \"C04\", variableName := \"X\" } }"
     },
     {
       "id": "C04",
@@ -197,7 +197,7 @@
       "parent": "C03",
       "group": "データセットのダウンロード",
       "explanation": "Lean が取り込んだスキーマは、workflow ファイルが、引用するリポジトリの、指定した commit で取り出したものである。",
-      "definitions": "/-- 引用するリポジトリのスキーマ（claims.json）の中身。workflow ファイルが取り出したファイルを、そのまま文字列として取り込む。 -/\ndef citedSchema : String := include_str \"cited/formal/claims.json\"\n/-- スキーマは、workflow ファイルが、そのリポジトリの、その commit で取り出したものである（中身の無い記号）。 -/\nopaque CitedSchemaIsFromCommit (cited : CitedRepository) (schema : String) : Prop",
+      "definitions": "/-- 引用するリポジトリのスキーマ（claims.json）の中身。workflow ファイルが取り出したファイルを、そのまま文字列として取り込む。 -/\ndef citedSchema : String := include_str \"cited/formal/claims.json\"\n/-- スキーマは、workflow ファイルが、そのリポジトリの、その commit で取り出したものである（中身の無い記号）。 -/\nopaque CitedSchemaIsFromCommit (cited : CitedClaim) (schema : String) : Prop",
       "proposition": "abbrev R04 (declaredDataset : DeclaredDataset) : Prop :=\n  CitedSchemaIsFromCommit declaredDataset.source citedSchema",
       "main": false,
       "kind": "axiom",
@@ -211,9 +211,9 @@
       "id": "R05",
       "parent": "C03",
       "group": "データセットのダウンロード",
-      "explanation": "宣言したデータセット（名前、URL、チェックサム、件数、列）は、引用するリポジトリの、指定した commit のスキーマに記録された、使用したデータセットの、どれかと一致する。",
-      "definitions": "/-- 引用するリポジトリのスキーマに記録された、使用したデータセット。\n定義「データセット X を、関数 F で読み込む」（LoadsDataset）に値を入れた claim のうち、真と判定されているものの、X に入った検証される値（本番の検証で書かれたもの）。 -/\ndef citedUsedDatasets : List Dataset :=\n  match Lean.Json.parse citedSchema with\n  | .error _ => []\n  | .ok schema =>\n    ((schema.getObjValAs? (Array Lean.Json) \"claims\").toOption.getD #[]).toList.filterMap fun claim => do\n      let word ← (claim.getObjVal? \"word\").toOption\n      guard ((word.getObjValAs? String \"name\").toOption = some \"LoadsDataset\")\n      guard ((claim.getObjVal? \"result\" >>= (·.getObjValAs? String \"verdict\")).toOption = some \"真\")\n      let valueName ← (word.getObjVal? \"variables\" >>= (·.getObjValAs? String \"X\")).toOption\n      let verified ← (schema.getObjVal? \"variables\" >>= (·.getObjVal? valueName) >>= (·.getObjVal? \"verified\")).toOption\n      guard ((verified.getObjValAs? String \"mode\").toOption = some \"full\")\n      (verified.getObjVal? \"value\" >>= Lean.fromJson?).toOption",
-      "proposition": "abbrev R05 (declaredDataset : DeclaredDataset) : Prop :=\n  declaredDataset.dataset ∈ citedUsedDatasets",
+      "explanation": "宣言したデータセット（名前、URL、チェックサム、件数、列）は、引用するリポジトリの、指定した commit のスキーマの、指定した claim の X に入った値と一致する。その claim は、真と判定されている。",
+      "definitions": "/-- 引用するリポジトリのスキーマで、その番号の claim の、その変数に入った検証される値（本番の検証で書かれたもの）。\nその claim が無いとき、真と判定されていないときは、値が無い。 -/\ndef citedValueOfClaim (claimId variableName : String) : Option Dataset :=\n  match Lean.Json.parse citedSchema with\n  | .error _ => none\n  | .ok schema => do\n    let claims ← (schema.getObjValAs? (Array Lean.Json) \"claims\").toOption\n    let claim ← claims.toList.find? fun claim => (claim.getObjValAs? String \"id\").toOption = some claimId\n    guard ((claim.getObjVal? \"result\" >>= (·.getObjValAs? String \"verdict\")).toOption = some \"真\")\n    let valueName ← (claim.getObjVal? \"word\" >>= (·.getObjVal? \"variables\") >>= (·.getObjValAs? String variableName)).toOption\n    let verified ← (schema.getObjVal? \"variables\" >>= (·.getObjVal? valueName) >>= (·.getObjVal? \"verified\")).toOption\n    guard ((verified.getObjValAs? String \"mode\").toOption = some \"full\")\n    (verified.getObjVal? \"value\" >>= Lean.fromJson?).toOption",
+      "proposition": "abbrev R05 (declaredDataset : DeclaredDataset) : Prop :=\n  citedValueOfClaim declaredDataset.source.claim declaredDataset.source.variableName = some declaredDataset.dataset",
       "main": false,
       "kind": "",
       "verifier": "Lean",
@@ -292,7 +292,7 @@
       "id": "C03",
       "parent": "C01",
       "group": "データセットのダウンロード",
-      "explanation": "データセット X をダウンロードする（X = リポジトリ auto-res2/formal-first-diabetes-regression-6（commit 513972b）が使用した、URL が https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt、チェックサムが 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd のデータセット）。\n- 共通の補題（L01）と、R04〜R10 が、すべて成り立つ",
+      "explanation": "データセット X をダウンロードする（X = リポジトリ auto-res2/formal-first-diabetes-regression-6（commit 513972b、claim C04）が使用した、URL が https://www4.stat.ncsu.edu/~boos/var.select/diabetes.tab.txt、チェックサムが 4733febee697862c22139cdac87478a300ce0d101593deb07ed6c0f3328a99cd のデータセット）。\n- 共通の補題（L01）と、R04〜R10 が、すべて成り立つ",
       "definitions": "/-- データセット X をダウンロードする。 -/\nabbrev DownloadsDataset (X : DeclaredDataset) (artifact : Artifact) (verifiedCommit : String)\n    (downloaded : Dataset) (downloadedFileColumnChecksums : List String) : Prop :=\n  L01 artifact verifiedCommit ∧\n  R04 X ∧\n  R05 X ∧\n  R06 artifact ∧\n  R07 artifact downloaded downloadedFileColumnChecksums ∧\n  R08 X downloaded ∧\n  R09 X downloaded ∧\n  R10 X downloaded",
       "proposition": "abbrev C03 (artifact : Artifact) (verifiedCommit : String) (downloaded : Dataset)\n    (downloadedFileColumnChecksums : List String) : Prop :=\n  DownloadsDataset C03.value artifact verifiedCommit downloaded downloadedFileColumnChecksums",
       "main": false,
